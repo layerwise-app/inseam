@@ -7,11 +7,11 @@ import {
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
-import { ThemeProvider } from 'next-themes';
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary';
 import { NotFound } from '~/components/NotFound';
 import { Toaster } from '~/components/ui/sonner';
 import { TooltipProvider } from '~/components/ui/tooltip';
+import { config } from '~/inseam.config';
 import { site } from '~/lib/site';
 import { seo } from '~/utils/seo';
 import '~/styles/app.css';
@@ -34,7 +34,13 @@ export const Route = createRootRouteWithContext<{
         : []),
       ...seo({ title: site.name, description: site.description }).meta
     ],
-    links: [{ rel: 'icon', href: '/favicon.ico' }]
+    links: [
+      { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+      { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' },
+      { rel: 'preload', href: '/fonts/ui.woff2', as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' }
+    ]
   }),
   errorComponent: (props) => (
     <RootDocument>
@@ -53,24 +59,25 @@ function RootComponent() {
   );
 }
 
+// The colors in the config file win over the ones in design-system.css.
+const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const colors = `:root{${Object.entries(config.colors).map(([k, v]) => `--${kebab(k)}:${v}`).join(';')}}`;
+// Hides the sample for somebody who has their own table, until it is laid out.
+const own = `try{if(localStorage.getItem('inseam:view')==='mine')document.documentElement.dataset.own=''}catch(e){}`;
+
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang='en' suppressHydrationWarning>
       <head>
         <HeadContent />
+        <style dangerouslySetInnerHTML={{ __html: colors }} />
+        <script dangerouslySetInnerHTML={{ __html: own }} />
       </head>
       <body>
-        <ThemeProvider
-          attribute='class'
-          defaultTheme='system'
-          enableSystem
-          disableTransitionOnChange
-        >
-          <TooltipProvider>
-            {children}
-            <Toaster />
-          </TooltipProvider>
-        </ThemeProvider>
+        <TooltipProvider>
+          {children}
+          <Toaster position='bottom-center' />
+        </TooltipProvider>
         <Scripts />
       </body>
     </html>

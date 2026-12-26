@@ -1,27 +1,13 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMutation } from '@tanstack/react-query';
-import { track } from '~/lib/analytics';
+import { AuthCard, Input, Problem } from '~/components/AuthCard';
 import { authClient } from '~/lib/auth-client';
-import { Button } from '~/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from '~/components/ui/card';
-import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot
-} from '~/components/ui/input-otp';
+import { canEmailToday } from '~/lib/inseam.functions';
+import { config } from '~/inseam.config';
 import { seo } from '~/utils/seo';
 
 export const Route = createFileRoute('/forgot-password')({
-  head: () => seo({ title: 'Reset your password', noindex: true }),
+  head: () => seo({ title: `New password, ${config.name}`, noindex: true }),
   component: ForgotPasswordPage
 });
 
@@ -29,182 +15,44 @@ function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const passwordsMatch = password === confirmPassword;
+  const [step, setStep] = useState<'ask' | 'code' | 'done'>('ask');
+  const [room, setRoom] = useState(true);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<{ error: { message?: string; status: number } | null }>, next: 'code' | 'done') => {
+    setBusy(true); setProblem('');
+    const { error } = await work().catch(() => ({ error: { status: 0, message: '' } }));
+    setBusy(false);
+    if (error) setProblem(error.status === 429 ? 'Too many tries. Wait 1 minute and try again.' : next === 'done' ? 'That code didn’t work. Check it, or ask for a new code.' : 'We couldn’t reach the server. Try again.');
+    else setStep(next);
+  };
+  const ask = () => run(async () => {
+    setRoom(await canEmailToday());
+    return authClient.emailOtp.requestPasswordReset({ email });
+  }, 'code');
 
-  const requestReset = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.emailOtp.requestPasswordReset({
-        email
-      });
-      if (error) throw new Error(error.message ?? 'Failed to send reset code');
-    }
-  });
-
-  const resetPassword = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.emailOtp.resetPassword({
-        email,
-        otp,
-        password
-      });
-      if (error) throw new Error(error.message ?? 'Failed to reset password');
-    },
-    onSuccess: () => track('password_reset_completed')
-  });
-
-  if (resetPassword.isSuccess) {
+  if (step === 'done') return <AuthCard title="Your password is changed" intro="Use the new password from now on."><Link to="/sign-in" className="btn btn-main min-h-11 w-full">Sign in</Link></AuthCard>;
+  if (step === 'code') {
     return (
-      <div className='flex min-h-svh items-center justify-center p-4'>
-        <Card className='w-full max-w-sm'>
-          <CardHeader>
-            <CardTitle>Password reset</CardTitle>
-            <CardDescription>
-              Your password has been updated. You can now sign in.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className='w-full'>
-              <Link to='/sign-in'>Back to sign in</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <AuthCard title="Check your email" intro={room ? <>If {email} has an account, a 6-digit code is on its way. It works for 5 minutes.</> : <>We’ve reached today’s limit of {config.limits.emailsPerDay} emails, so no code went out. Your account is safe. Come back tomorrow and ask again.</>}>
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void run(() => authClient.emailOtp.resetPassword({ email, otp: otp.trim(), password }), 'done'); }}>
+          <Input label="Code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{6}\s*" title="6 digits" required value={otp} onChange={(e) => setOtp(e.target.value)} />
+          <Input label="New password" type="password" autoComplete="new-password" minLength={8} required hint="8 characters or more." value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Problem>{problem}</Problem>
+          <button type="submit" className="btn btn-main min-h-11" disabled={busy}>{busy ? 'Saving…' : 'Save the new password'}</button>
+          <p className="flex flex-wrap justify-between gap-2 text-[15px]"><button type="button" className="link" disabled={busy} onClick={() => void ask()}>Send a new code</button><button type="button" className="link" onClick={() => { setStep('ask'); setProblem(''); }}>Use another email</button></p>
+        </form>
+      </AuthCard>
     );
   }
-
   return (
-    <div className='flex min-h-svh items-center justify-center p-4'>
-      <Card className='w-full max-w-sm'>
-        <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
-          <CardDescription>
-            We’ll send a six-digit reset code to your email.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='flex flex-col gap-4'>
-          <form
-            className='flex flex-col gap-4'
-            onSubmit={(event) => {
-              event.preventDefault();
-              setOtp('');
-              resetPassword.reset();
-              requestReset.mutate();
-            }}
-          >
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='email'>Email</Label>
-              <div className='flex gap-2'>
-                <Input
-                  id='email'
-                  type='email'
-                  autoComplete='email'
-                  required
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setOtp('');
-                    requestReset.reset();
-                    resetPassword.reset();
-                  }}
-                />
-                <Button type='submit' disabled={requestReset.isPending}>
-                  {requestReset.isPending
-                    ? 'Sending…'
-                    : requestReset.isSuccess
-                      ? 'Resend code'
-                      : 'Send code'}
-                </Button>
-              </div>
-            </div>
-            {requestReset.error ? (
-              <p className='text-sm text-destructive'>
-                {requestReset.error.message}
-              </p>
-            ) : null}
-          </form>
-          {requestReset.isSuccess ? (
-            <form
-              className='flex flex-col gap-4'
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!passwordsMatch) return;
-                resetPassword.mutate();
-              }}
-            >
-              <p className='text-sm text-muted-foreground'>
-                Enter the code sent to {email} and choose a new password.
-              </p>
-              <InputOTP
-                maxLength={6}
-                value={otp}
-                onChange={(value) => {
-                  setOtp(value);
-                  resetPassword.reset();
-                }}
-              >
-                <InputOTPGroup>
-                  {Array.from({ length: 6 }, (_, index) => (
-                    <InputOTPSlot key={index} index={index} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='password'>New password</Label>
-                <Input
-                  id='password'
-                  type='password'
-                  autoComplete='new-password'
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    resetPassword.reset();
-                  }}
-                />
-              </div>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='confirm-password'>Confirm new password</Label>
-                <Input
-                  id='confirm-password'
-                  type='password'
-                  autoComplete='new-password'
-                  minLength={8}
-                  required
-                  aria-invalid={confirmPassword ? !passwordsMatch : undefined}
-                  value={confirmPassword}
-                  onChange={(event) => {
-                    setConfirmPassword(event.target.value);
-                    resetPassword.reset();
-                  }}
-                />
-                {confirmPassword && !passwordsMatch ? (
-                  <p className='text-sm text-destructive'>
-                    Passwords do not match.
-                  </p>
-                ) : null}
-              </div>
-              {resetPassword.error ? (
-                <p className='text-sm text-destructive'>
-                  {resetPassword.error.message}
-                </p>
-              ) : null}
-              <Button
-                type='submit'
-                disabled={
-                  otp.length < 6 || !passwordsMatch || resetPassword.isPending
-                }
-              >
-                {resetPassword.isPending ? 'Resetting…' : 'Reset password'}
-              </Button>
-            </form>
-          ) : null}
-          <Button variant='link' asChild className='h-auto p-0'>
-            <Link to='/sign-in'>Back to sign in</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard title="Get a new password" intro="We’ll email you a code.">
+      <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+        <Input label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Problem>{problem}</Problem>
+        <button type="submit" className="btn btn-main min-h-11" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
+        <Link to="/sign-in" className="link text-[15px]">Back to sign in</Link>
+      </form>
+    </AuthCard>
   );
 }

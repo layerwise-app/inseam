@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Inseam</title>
+  <!-- A letter I: a spool with a tape measure for its thread. -->
+  <path fill="#1b4a3d" d="M0 0H1024V1024H0Z"/>
+  <path fill="#fff" d="M192 160H832V320H192ZM192 704H832V864H192Z"/>
+  <path fill="#f7c81e" d="M352 320H672V704H352Z"/>
+  <path fill="none" stroke="#14181a" stroke-width="40" d="M672 404H544M672 512H480M672 620H544"/>
+</svg>

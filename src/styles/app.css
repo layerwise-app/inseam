@@ -37,15 +37,26 @@
 
 @layer base {
   html {
-    color-scheme: light dark;
+    color-scheme: light;
   }
 
-  .using-mouse * {
-    outline: none !important;
-  }
 }
 
 @theme inline {
+  --color-mat: var(--mat);
+  --color-mat-deep: var(--mat-deep);
+  --color-mat-line: var(--mat-line);
+  --color-mat-text: var(--mat-text);
+  --color-mat-soft: var(--mat-soft);
+  --color-paper: var(--paper);
+  --color-paper-soft: var(--paper-soft);
+  --color-rule: var(--rule);
+  --color-tape: var(--tape);
+  --color-chalk: var(--chalk);
+  --color-chalk-pale: var(--chalk-pale);
+  --color-thread: var(--thread);
+  --color-thread-soft: var(--thread-soft);
+  --color-warn: var(--warn);
   --font-heading: var(--font-display);
   --font-sans: var(--font-body);
   --font-mono: var(--font-code, ui-monospace, SFMono-Regular, Menlo, monospace);
@@ -137,4 +148,441 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--chalk);
+    outline-offset: 2px;
+  }
+  .on-mat :focus-visible {
+    outline-color: var(--paper);
+  }
+  .on-paper :focus-visible,
+  [role='dialog'] :focus-visible {
+    outline-color: var(--chalk);
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--chalk-pale);
+    color: var(--thread);
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The cutting mat: 1 inch squares at 96 pixels, with half-inch ticks. */
+  .mat {
+    background-color: var(--mat);
+    background-image:
+      linear-gradient(var(--mat-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+    background-size: 96px 96px;
+    background-position: 0 -1px;
+    color: var(--mat-text);
+  }
+
+  .slip {
+    background: var(--paper);
+    color: var(--thread);
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--input);
+    padding: 0.375rem 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: var(--thread);
+  }
+  .field::placeholder {
+    color: var(--thread-soft);
+    opacity: 1;
+  }
+  .field:focus {
+    outline: none;
+    border-bottom-color: var(--chalk);
+    box-shadow: 0 1px 0 var(--chalk);
+  }
+  .field[aria-invalid='true'] {
+    border-bottom-color: var(--warn);
+  }
+  textarea.field {
+    resize: none;
+    field-sizing: content;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    border: 1px solid transparent;
+  }
+  .btn-main {
+    background: var(--thread);
+    color: var(--paper);
+  }
+  .btn-main:hover:not(:disabled) {
+    background: #33393c;
+  }
+  .btn-line {
+    border-color: var(--input);
+    color: var(--thread);
+    background: var(--paper);
+  }
+  .btn-line:hover:not(:disabled) {
+    border-color: var(--thread);
+  }
+  .btn-mat {
+    background: var(--paper);
+    color: var(--thread);
+  }
+  .btn-mat:hover:not(:disabled) {
+    background: var(--mat-text);
+  }
+  .btn-mat-line {
+    background: var(--mat);
+    border-color: var(--mat-soft);
+    color: var(--mat-text);
+  }
+  .btn-mat-line:hover:not(:disabled) {
+    background: var(--mat-deep);
+  }
+  .btn:disabled {
+    background: var(--paper-soft);
+    border-color: var(--rule);
+    color: var(--thread-soft);
+    cursor: not-allowed;
+  }
+  .link {
+    color: var(--chalk);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-weight: 500;
+  }
+  .link:hover {
+    color: var(--thread);
+  }
+  .link-mat {
+    color: var(--mat-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .small-btn {
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+    padding: 0 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--thread-soft);
+  }
+  .small-btn:hover:not(:disabled) {
+    color: var(--thread);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .small-btn:disabled {
+    color: #6d7772;
+    cursor: default;
+  }
+  .tick {
+    appearance: none;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid var(--thread);
+    background: var(--paper);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .tick::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+  .tick:checked::after {
+    background: var(--thread);
+  }
+  .tick[type='radio'] {
+    border-radius: 50%;
+  }
+  .tick[type='radio']::after {
+    border-radius: 50%;
+  }
+
+  .stage-grid {
+    display: grid;
+  }
+  .page-seam {
+    border-top: 1px dashed var(--mat);
+  }
+  .page-ghost {
+    border: 1px dashed var(--mat-soft);
+    border-top-width: 0;
+    display: grid;
+    justify-items: center;
+    align-items: start;
+    padding-top: 3rem;
+    color: var(--mat-soft);
+    font-size: 0.875rem;
+  }
+  .tape-line {
+    position: absolute;
+    left: -0.5rem;
+    right: 0;
+    height: 0;
+    border-top: 1.5px dashed var(--chalk);
+  }
+  .tape-handle:focus-visible {
+    outline: 2px solid var(--paper);
+    outline-offset: 2px;
+  }
+  .stage[data-gliding] .stage-pages svg .page-rule,
+  .stage[data-gliding] .stage-pages svg text {
+    visibility: hidden;
+  }
+  .stage[data-gliding] .stage-pages .chalk-in,
+  .stage[data-gliding] .stage-pages .stitch {
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .stage[data-arriving] .chalk-in {
+      animation: chalk 220ms ease-out;
+    }
+    .slip-in {
+      animation: slip 260ms 240ms backwards ease-out;
+    }
+  }
+  @keyframes chalk {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slip {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Somebody with their own work never sees the sample flash by. */
+  html[data-own] .sample-only {
+    visibility: hidden;
+  }
+}
+
+/* Personal pages. Fonts come from the chosen resume style. */
+@layer components {
+  .pp {
+    container-type: inline-size;
+    background: var(--paper);
+    color: var(--thread);
+    font-family: var(--text-font);
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+  .pp-name {
+    font-family: var(--name-font);
+    font-weight: var(--name-weight);
+    font-size: clamp(2.5rem, 9cqi, 5rem);
+    line-height: 1;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .pp-headline {
+    font-size: 1.375rem;
+    line-height: 1.3;
+  }
+  .pp-lead {
+    font-size: 1.1875rem;
+    line-height: 1.55;
+  }
+  .pp-heading {
+    font-family: var(--head-font);
+    font-weight: var(--head-weight);
+    font-style: var(--head-style);
+    margin-bottom: 0.5rem;
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  .pp-title {
+    font-weight: var(--strong-weight);
+    line-height: 1.35;
+  }
+  .pp-date,
+  .pp-small {
+    color: var(--thread-soft);
+  }
+  .pp-small {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .pp-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .pp-link:hover {
+    color: var(--chalk);
+  }
+  .pp-lines {
+    margin-top: 0.5rem;
+    max-width: 40em;
+  }
+  .pp-lines li {
+    text-wrap: pretty;
+  }
+  .pp-lines li + li {
+    margin-top: 0.4rem;
+  }
+  .pp-section {
+    padding-top: 2.5rem;
+  }
+  .pp-entry + .pp-entry {
+    margin-top: 1.75rem;
+  }
+  .pp-wide img {
+    aspect-ratio: 16 / 9;
+  }
+  .pp-even img {
+    aspect-ratio: 4 / 3;
+  }
+
+  .pp-selvage .pp-name {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: clamp(2.1rem, 7.2cqi, 4rem);
+    line-height: 1.08;
+  }
+  .pp-selvage {
+    font-size: 1.1875rem;
+  }
+  .pp-selvage .pp-headline {
+    font-style: italic;
+    font-size: 1.5rem;
+  }
+  .pp-selvage .pp-lead {
+    font-size: 1.3125rem;
+  }
+  .pp-selvage .pp-heading {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 1.0625rem;
+  }
+  .pp-selvage .pp-org {
+    font-style: italic;
+  }
+  .pp-placket .pp-headline {
+    font-family: var(--head-font);
+    font-style: italic;
+  }
+  .pp-overlock .pp-name {
+    text-transform: uppercase;
+    font-size: clamp(3.25rem, 14cqi, 7rem);
+    line-height: 0.9;
+    border-top: 10px solid var(--thread);
+    padding-top: 1.25rem;
+  }
+  .pp-overlock .pp-headline {
+    font-weight: 600;
+  }
+  .pp-overlock .pp-heading {
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-top: 2px solid var(--thread);
+    padding-top: 0.5rem;
+  }
+  .pp-basting {
+    font-size: 0.9375rem;
+  }
+  .pp-basting .pp-name {
+    font-size: clamp(1.75rem, 6.4cqi, 2.75rem);
+    line-height: 1.15;
+  }
+  .pp-basting .pp-headline,
+  .pp-basting .pp-lead {
+    font-size: 1rem;
+  }
+  .pp-basting .pp-heading {
+    font-size: 1rem;
+    text-transform: uppercase;
+  }
+  .pp-basting .pp-small {
+    font-size: 0.875rem;
+  }
+  .pp-bias .pp-name {
+    font-size: clamp(3.25rem, 13.5cqi, 9rem);
+    letter-spacing: -0.025em;
+    line-height: 0.95;
+  }
+  .pp-bias .pp-headline {
+    font-family: var(--head-font);
+    font-style: italic;
+    font-size: 1.75rem;
+  }
+  .pp-bias .pp-heading {
+    font-size: 2rem;
+  }
+  .pp-fell .pp-name,
+  .pp-fell .pp-headline {
+    font-size: clamp(2.1rem, 6cqi, 3.75rem);
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+  .pp-fell .pp-headline {
+    color: var(--thread-soft);
+  }
+  .pp-fell .pp-heading {
+    font-size: 1.0625rem;
+  }
+
+  @container (min-width: 48rem) {
+    .pp-broadside .pp-section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr);
+      column-gap: 2.5rem;
+    }
+    .pp-window .pp-section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+      column-gap: 3.5rem;
+      border-top: 1px solid var(--thread);
+      padding-top: 1rem;
+      margin-top: 2.5rem;
+    }
+    .pp-column .pp-entry header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 1.5rem;
+    }
+    .pp-column .pp-date {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+  .pp-column .pp-entries {
+    margin-top: 0.75rem;
+  }
+  .pp-broadside .pp-entries,
+  .pp-window .pp-entries {
+    margin-top: 0.15rem;
+  }
 }

@@ -10,6 +10,7 @@ export const Route = createFileRoute('/robots.txt')({
         new Response(
           [
             'User-agent: *',
+            'Allow: /api/photo/',
             'Disallow: /api/',
             'Disallow: /dashboard',
             '',

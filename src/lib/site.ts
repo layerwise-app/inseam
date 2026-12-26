@@ -1,5 +1,6 @@
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { getRequestUrl } from '@tanstack/react-start/server';
+import { config } from '~/inseam.config';
 
 type Site = {
   name: string;
@@ -23,15 +24,18 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: config.name,
+  description: config.description,
   url: '',
-  image: '',
-  imageAlt: '',
+  image: '/og-image.jpg',
+  imageAlt: 'A resume on a green cutting mat, measured by a yellow tape.',
   googleSiteVerification: ''
 };
 
-/** Public pages in `/sitemap.xml`. Add every page search engines should find. */
+/**
+ * Public pages in `/sitemap.xml`. People's pages stay out of it on purpose: a
+ * list of everybody here would be a directory, which nobody signed up for.
+ */
 export const sitemapPaths: string[] = ['/'];
 
 const requestOrigin = createIsomorphicFn()

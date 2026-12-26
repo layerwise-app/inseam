@@ -1,5 +1,5 @@
 {
-  "name": "layerwise-app",
+  "name": "inseam",
   "private": true,
   "packageManager": "pnpm@11.20.0",
   "sideEffects": false,
@@ -14,11 +14,14 @@
     "cf-typegen": "wrangler types",
     "auth:generate": "pnpm dlx auth@latest generate",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/migrate-local.mjs"
+    "db:migrate": "node scripts/migrate-local.mjs",
+    "fonts": "node scripts/fonts.ts",
+    "samples": "node --import ./scripts/alias.mjs scripts/samples.ts",
+    "lint": "oxlint src tests scripts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
-    "@fontsource-variable/outfit": "^5.3.0",
     "@noble/hashes": "^2.4.0",
     "@tanstack/react-query": "^5.103.2",
     "@tanstack/react-router": "^1.171.0",
@@ -32,9 +35,10 @@
     "date-fns": "^4.4.0",
     "drizzle-orm": "1.0.0-rc.4",
     "embla-carousel-react": "^8.6.0",
+    "fflate": "^0.8.4",
     "input-otp": "^1.5.0",
     "lucide-react": "1.47.0",
-    "next-themes": "^0.4.6",
+    "pdfjs-dist": "^6.5.438",
     "radix-ui": "^1.6.7",
     "react": "^19.3.0",
     "react-day-picker": "^10.0.1",
@@ -56,9 +60,15 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "drizzle-kit": "1.0.0-rc.4",
+    "fontkit": "^3.1.1",
+    "oxlint": "^1.99.0",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "subset-font": "^2.10.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "8.3.0",
+    "vitest": "^5.1.2",
     "wrangler": "4.137.0"
   }
 }
