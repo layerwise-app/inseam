@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { edit, flush, getFile, pull, putFile, useStore } from '~/client/store';
+import { edit, flush, getFile, getState, pull, putFile, showMine, useStore } from '~/client/store';
 import { drawCard, preparePhoto } from '~/client/photo';
 import { config, sectionKinds } from '~/inseam.config';
-import { checkName, removePhoto, setPageAddress, uploadPhoto } from '~/lib/inseam.functions';
+import { checkName, removePhoto, setPageAddress, suggestName, uploadPhoto } from '~/lib/inseam.functions';
+import { useSession } from '~/lib/auth-client';
 import { cn } from '~/lib/utils';
 import { nameProblem } from '~/model/names';
 import { newId, type Photo } from '~/model/records';
@@ -13,6 +14,7 @@ import { publicPage } from '~/server/page-view';
 import { getStyle, resumeStyles } from '~/resume-styles';
 import { Alts } from './maker/Lines';
 import { cssFace } from './maker/Sheet';
+import { ConfirmEmail } from './ConfirmEmail';
 import { AreaField, Check, Note, PanelTitle, TextField } from './kit';
 import { PersonalPage } from './PersonalPage';
 
@@ -69,6 +71,7 @@ export function PageEditor() {
           <Note>A small website from the same words. It’s off until you turn it on.</Note>
         </div>
         <Address key={space} />
+        <ConfirmEmail className="border-b border-rule p-4" />
         <section className="border-b border-rule p-4">
           <PanelTitle className="mb-2">Look</PanelTitle>
           <div role="radiogroup" aria-label="Style of the page" className="grid grid-cols-2 gap-x-4">
@@ -83,7 +86,7 @@ export function PageEditor() {
           <AreaField label="Introduction" value={page.intro} maxLength={1200} onSave={(intro, base) => void edit({ kind: 'page', id: 'me', set: { intro }, base: { intro: base } })} placeholder="Say hello in 2 or 3 sentences" className="mt-2" />
           <Alts kind="page" record={page} />
           {versions.length > 1 ? (
-            <label className="mt-3 block"><span className="block text-[13px] text-thread-soft">Lines come from</span>
+            <label className="mt-3 block"><span className="block text-[13px] text-thread-soft">Headline and lines come from</span>
               <select className="field" value={page.versionId || versions[0]!.id} onChange={(e) => set({ versionId: e.target.value })}>{versions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
           ) : null}
           <Note className="mt-2">A page has room, so lines in the tray are shown too. To keep a line off, uncheck it on the Resume tab.</Note>
@@ -112,8 +115,12 @@ export function PageEditor() {
 }
 
 function Address() {
-  const { ws, space } = useStore();
+  const { ws, space, mine } = useStore();
+  const session = useSession();
   const page = getPage(ws);
+  const called = getProfile(ws).name || session.data?.user.name || '';
+  const [idea, setIdea] = useState('');
+  const touched = useRef(false);
   const [name, setName] = useState(page.name);
   const [problem, setProblem] = useState<string | null>(null);
   const [free, setFree] = useState(false);
@@ -122,6 +129,13 @@ function Address() {
   const signedIn = space.startsWith('u:');
   useEffect(() => { setOrigin(location.host); }, []);
   useEffect(() => { setName(page.name); }, [page.name]);
+  // A page without an address starts with a free one from the person's name.
+  useEffect(() => {
+    if (!signedIn || page.name || touched.current || !called.trim()) return;
+    let off = false;
+    suggestName({ data: { called } }).then((r) => { if (!off && !touched.current && r.name) { setIdea(r.name); setName(r.name); } }).catch(() => {});
+    return () => { off = true; };
+  }, [signedIn, page.name, called]);
   useEffect(() => {
     setFree(false);
     const key = name.trim().toLowerCase();
@@ -130,16 +144,27 @@ function Address() {
     if (bad) { setProblem(key.length < config.limits.nameMin ? null : bad); return; }
     setProblem(null);
     if (!signedIn) return;
+    if (key === idea) { setFree(true); return; }
     const t = setTimeout(() => { checkName({ data: { name: key } }).then((r) => { setProblem(r.problem); setFree(!r.problem); }).catch(() => {}); }, 400);
     return () => clearTimeout(t);
-  }, [name, signedIn, page.name]);
+  }, [name, signedIn, page.name, idea]);
 
+  if (session.data && !signedIn) {
+    return (
+      <section className="border-b border-rule p-4">
+        <PanelTitle>Address</PanelTitle>
+        {mine === 'anon' ? <p role="status" className="text-[15px]">Bringing your table into your account…</p> : (
+          <><Note className="mb-3">This page belongs to a sample person. Yours gets its own address.</Note><button type="button" className="btn btn-main" onClick={() => void showMine()}>Go to your own page</button></>
+        )}
+      </section>
+    );
+  }
   if (!signedIn) {
     return (
       <section className="border-b border-rule p-4">
         <PanelTitle>Address</PanelTitle>
         <Note className="mb-3">{space.startsWith('s:') ? 'This page belongs to a sample person. Yours gets its own address.' : 'Everything on this table is ready. An account gives the page its address and saves your work.'}</Note>
-        <Link to="/sign-up" className="btn btn-main">Make an account to publish</Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Link to="/sign-up" search={{ back: 'page' }} className="btn btn-main">Make an account to publish</Link><Link to="/sign-in" search={{ back: 'page' }} className="link text-[15px]">Sign in</Link></div>
       </section>
     );
   }
@@ -148,13 +173,15 @@ function Address() {
     setProblem(null);
     try {
       await edit({ kind: 'page', id: 'me', set: { style: page.style || 'selvage' } });
+      // A page needs a name at the top.
+      if (on && !getProfile(ws).name && called) await edit({ kind: 'profile', id: 'me', set: { name: called }, base: { name: '' } });
       await flush();
       const r = await setPageAddress({ data: { name, on } });
       if ('problem' in r) setProblem(r.problem);
       else {
         await pull();
         toast(r.on ? 'Your page is on.' : 'Your page is off. Nobody can open it.');
-        if (r.on) await makeCard(ws).catch(() => toast('The page is on. Its preview picture wasn’t made, so shared links show words only.'));
+        if (r.on) await makeCard(getState().ws).catch(() => toast('The page is on. Its preview picture wasn’t made, so shared links show words only.'));
       }
     } catch (e) { setProblem((e as Error).message || 'That didn’t work. Try again.'); }
     setBusy(false);
@@ -165,8 +192,8 @@ function Address() {
       <form onSubmit={(e) => { e.preventDefault(); void save(true); }}>
         <label className="mt-1 block text-[13px] text-thread-soft" htmlFor="page-name">{config.limits.nameMin} to {config.limits.nameMax} letters, numbers, or hyphens</label>
         <div className="flex items-baseline"><span className="max-w-[45%] shrink-0 truncate text-[15px] text-thread-soft">{origin}/</span>
-          <input id="page-name" className="field" value={name} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="page-name-note" onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s+/g, '-'))} /></div>
-        <p id="page-name-note" role="status" className={cn('mt-1 min-h-5 text-[13px]', problem ? 'text-warn' : 'text-thread-soft')}>{problem ?? (free ? 'This name is free.' : page.on ? 'Your page is on.' : 'Your page is off.')}</p>
+          <input id="page-name" className="field" value={name} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="page-name-note" onChange={(e) => { touched.current = true; setName(e.target.value.toLowerCase().replace(/\s+/g, '-')); }} /></div>
+        <p id="page-name-note" role="status" className={cn('mt-1 min-h-5 text-[13px]', problem ? 'text-warn' : 'text-thread-soft')}>{problem ?? (free ? (name === idea ? 'Made from your name, and it’s free. Change it if you like.' : 'This name is free.') : page.on ? 'Your page is on.' : 'Your page is off.')}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {!page.on || name !== page.name ? <button type="submit" className="btn btn-main" disabled={busy || !name || !!problem}>{busy ? 'Working…' : page.on ? 'Change the address' : 'Turn the page on'}</button> : null}
           {page.on ? <button type="button" className="btn btn-line" disabled={busy} onClick={() => { setName(page.name); void save(false); }}>Turn it off</button> : null}
@@ -183,7 +210,7 @@ async function makeCard(ws: ReturnType<typeof useStore>['ws']) {
   const style = getStyle(page.style);
   const portrait = page.shows.includes('photos') ? getPhotos(ws).find((x) => x.role === 'portrait') : undefined;
   const face = (f: Parameters<typeof cssFace>[0]) => { const c = cssFace(f); return `${c.fontStyle} ${c.fontWeight} $px ${c.fontFamily}`; };
-  const blob = await drawCard({ name: p.name || page.name, headline: page.shows.includes('headline') ? p.headline : '', nameFont: face(style.name_.face), textFont: face(style.body.face), caps: !!style.name_.caps, ...(portrait ? { portrait: `/api/photo/me/${portrait.id}?size=large` } : {}) });
+  const blob = await drawCard({ name: p.name || page.name, headline: publicPage(toList(ws), () => '').headline, nameFont: face(style.name_.face), textFont: face(style.body.face), caps: !!style.name_.caps, ...(portrait ? { portrait: `/api/photo/me/${portrait.id}?size=large` } : {}) });
   const form = new FormData();
   form.set('large', new File([blob], 'card')); form.set('small', new File([blob], 'card')); form.set('id', 'card'); form.set('card', '1');
   const { problem } = await uploadPhoto({ data: form });

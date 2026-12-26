@@ -1,6 +1,6 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { edit } from '~/client/store';
+import { edit, getState } from '~/client/store';
 import { AreaField, Check, Note, TextField } from '~/components/kit';
 import { formatDate, longDate, parseDate } from '~/engine/dates';
 import { config, sectionKinds, type SectionKind } from '~/inseam.config';
@@ -8,7 +8,7 @@ import { cn } from '~/lib/utils';
 import { helpRules, hints, type HelpRule, type Hint } from '~/model/help';
 import { newId, type AnyRecord, type Entry, type Kind, type Line, type Version } from '~/model/records';
 import { safeUrl } from '~/model/clean';
-import { getCut, getEntries, getLines, getProfile, isOut, type Workspace } from '~/model/workspace';
+import { getCut, getEntries, getLines, getProfile, getVersions, isOut, type Workspace } from '~/model/workspace';
 import { editItem, setCut, type Cutting } from './use-maker';
 
 const placeholders: Record<SectionKind, string> = {
@@ -36,7 +36,7 @@ export function LinesPanel({ version, cutting, selected }: { version: Version | 
         <h2 className="text-[17px] font-semibold leading-6">Everything you’ve done</h2>
         <Note>{count} {count === 1 ? 'line' : 'lines'}. The checked ones are used in “{version?.name ?? 'this version'}.”</Note>
       </div>
-      <You ws={ws} />
+      <You ws={ws} version={version} />
       {sectionKinds.map((kind) => {
         const list = entries.filter((e) => e.kind === kind);
         return (
@@ -68,23 +68,76 @@ export const focusItem = (id: string) => setTimeout(() => {
   el?.focus({ preventScroll: true });
 }, 40);
 
-function You({ ws }: { ws: Workspace }) {
+/**
+ * The headline that is on the paper. A version can have its own; without 1, it
+ * uses the main headline, and an edit here changes that everywhere.
+ */
+function Headline({ ws, version }: { ws: Workspace; version: Version | undefined }) {
+  const main = getProfile(ws).headline;
+  // While somebody types, an empty field still belongs to this version.
+  const [editing, setEditing] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  const own = !!version && (version.headline !== '' || editing === version.id);
+  const set = (headline: string) => { if (version) void edit({ kind: 'version', id: version.id, set: { headline } }); };
+  const begin = () => {
+    setEditing(version!.id);
+    set(main);
+    setTimeout(() => box.current?.querySelector('input')?.select(), 0);
+  };
+  const leave = () => {
+    setEditing('');
+    const now = version && getState().ws.version[version.id]?.headline;
+    if (now && now === getProfile(getState().ws).headline) set('');
+  };
+  const drop = () => {
+    const was = version!.headline;
+    set('');
+    setEditing('');
+    toast(`“${version!.name}” uses the main headline again.`, { duration: 10000, action: { label: 'Undo', onClick: () => set(was) } });
+  };
+  if (!version || !own) {
+    return (
+      <div ref={box} className="mt-2">
+        <TextField key="main" label="Headline" value={main} onSave={(headline, base) => void edit({ kind: 'profile', id: 'me', set: { headline }, base: { headline: base } })} placeholder="The work you do, in a few words" />
+        {version && getVersions(ws).length > 1 ? <Note className="mt-1">The main one. Versions without their own use it. <button type="button" className="link" onClick={begin}>Use a different one in “{version.name}”</button></Note> : null}
+      </div>
+    );
+  }
+  return (
+    <div ref={box} className="mt-2">
+      <div onFocus={() => setEditing(version.id)} onBlur={leave}>
+        <TextField key={version.id} label={`Headline in “${version.name}”`} value={version.headline} onSave={(headline, base) => void edit({ kind: 'version', id: version.id, set: { headline }, base: { headline: base } })} placeholder={main} />
+      </div>
+      {version.headline === main || !version.headline ? <Note className="mt-1">Only for this version. Left like this, it uses the main one.</Note>
+        : <Note className="mt-1">Only in this version. {main ? <>The main one is “{main}.” <button type="button" className="link" onClick={drop}>Use the main one</button></> : 'You have no main headline yet.'}</Note>}
+      <Alts kind="version" record={version} only="headline" />
+    </div>
+  );
+}
+
+function You({ ws, version }: { ws: Workspace; version: Version | undefined }) {
   const p = getProfile(ws);
   const [open, setOpen] = useState(false);
+  /** Says so when something here is filled in but isn't on the open version. */
+  const off = (field: 'city' | 'phone' | 'email' | 'street' | 'links') => {
+    const filled = field === 'links' ? p.links.some((l) => l.url) : !!p[field];
+    return version && filled && !version.contacts.includes(field) ? `Not on “${version.name}.” Turn it on under Style.` : undefined;
+  };
   const save = (field: string) => (next: string, base: string) => void edit({ kind: 'profile', id: 'me', set: { [field]: next }, base: { [field]: base } });
   return (
     <section className="border-b border-rule px-4 py-3" data-item="you">
       <TextField label="Name" value={p.name} onSave={save('name')} autoComplete="name" inputClass="text-[17px] font-semibold" />
-      <TextField label="Headline" value={p.headline} onSave={save('headline')} className="mt-2" placeholder="The work you do, in a few words" />
+      <Headline ws={ws} version={version} />
       <Alts kind="profile" record={p} />
       <button type="button" className="small-btn -ml-1.5 mt-1" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide contact details' : 'Contact details'}</button>
       {open ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-          <TextField label="City and state" value={p.city} onSave={save('city')} />
-          <TextField label="Phone" type="tel" value={p.phone} onSave={save('phone')} autoComplete="tel" />
-          <TextField label="Email" type="email" value={p.email} onSave={save('email')} autoComplete="email" className="col-span-2" />
-          <TextField label="Street address" value={p.street} onSave={save('street')} className="col-span-2" autoComplete="street-address" hint="Off on resumes and on your page unless you turn it on." />
+          <TextField label="City and state" value={p.city} onSave={save('city')} hint={off('city')} />
+          <TextField label="Phone" type="tel" value={p.phone} onSave={save('phone')} hint={off('phone')} autoComplete="tel" />
+          <TextField label="Email" type="email" value={p.email} onSave={save('email')} hint={off('email')} autoComplete="email" className="col-span-2" />
+          <TextField label="Street address" value={p.street} onSave={save('street')} className="col-span-2" autoComplete="street-address" hint={off('street') ?? 'Off on resumes and on your page unless you turn it on.'} />
           <div className="col-span-2">
+            {off('links') ? <Note>Links: {off('links')!.replace(/^N/, 'n')}</Note> : null}
             {p.links.map((l, i) => (
               <div key={i} className="mt-1 grid grid-cols-[1fr_1.4fr_auto] items-end gap-2">
                 <TextField label="Link name" value={l.label} onSave={(label) => void edit({ kind: 'profile', id: 'me', set: { links: p.links.map((x, j) => (j === i ? { ...x, label } : x)) } })} />
@@ -212,12 +265,12 @@ function Changed({ item, version, change }: { item: Line | Entry; version: Versi
 }
 
 /** 2 tabs changed the same words, so both are here until the person picks. */
-export function Alts({ kind, record }: { kind: Kind; record: AnyRecord }) {
-  if (!record.alts.length) return null;
+export function Alts({ kind, record, only }: { kind: Kind; record: AnyRecord; only?: string }) {
+  if (!record.alts.some((a) => !only || a.field === only)) return null;
   const now = record as unknown as Record<string, unknown>;
   return (
     <div className="my-1 border-l-2 border-chalk pl-2.5 text-[13px] leading-[1.4]" role="status">
-      {record.alts.map((a, i) => (
+      {record.alts.map((a, i) => only && a.field !== only ? null : (
         <div key={`${a.field}${i}`} className="mb-1.5">
           <p className="text-thread-soft">This changed in 2 places at once. The other text is:</p>
           <p className="whitespace-pre-line">{a.value}</p>

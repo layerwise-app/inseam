@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { edit, flush, useStore } from '~/client/store';
+import { edit, flush, showMine, useStore } from '~/client/store';
 import { fileName, resumePdf } from '~/client/export';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '~/components/ui/dialog';
+import { ConfirmEmail } from '~/components/ConfirmEmail';
 import { download, Note, PanelTitle } from '~/components/kit';
 import { layoutResume } from '~/engine/layout';
 import { longDate } from '~/engine/dates';
 import { config } from '~/inseam.config';
+import { useSession } from '~/lib/auth-client';
 import { getLinks, makeLink, switchLink } from '~/lib/inseam.functions';
 import { newId, type SentCopy, type Version } from '~/model/records';
 import { buildLetter, getSent, type Workspace } from '~/model/workspace';
@@ -30,7 +32,8 @@ export function changedSince(ws: Workspace, copy: SentCopy): number {
 
 export function SentPanel({ version, cutting }: { version: Version; cutting: Cutting }) {
   const { ws, cut, choice, style } = cutting;
-  const { space } = useStore();
+  const { space, mine } = useStore();
+  const session = useSession();
   const [to, setTo] = useState('');
   const [links, setLinks] = useState<LinkRow[] | null>(null);
   const [problem, setProblem] = useState('');
@@ -107,7 +110,9 @@ export function SentPanel({ version, cutting }: { version: Version; cutting: Cut
           })}
         </ul>
       ) : <Note className="mt-4 border-t border-rule pt-3">Nothing kept yet. When you apply, keep a copy here, so you know in the interview what they read.</Note>}
-      {config.parts.privateLinks && !signedIn ? <Note className="mt-3 border-t border-rule pt-3"><Link to="/sign-up" className="link">Make an account</Link> to send a copy as a private link. You can turn a link off, and you only see how many times it was opened.</Note> : null}
+      {config.parts.privateLinks && session.data && mine !== 'anon' && !signedIn ? <Note className="mt-3 border-t border-rule pt-3">These copies belong to a sample person. You can send your own as private links. <button type="button" className="link" onClick={() => void showMine()}>Go to your own table</button></Note> : null}
+      <ConfirmEmail className="mt-4 border-t border-rule pt-4" />
+      {config.parts.privateLinks && !session.data ? <Note className="mt-3 border-t border-rule pt-3"><Link to="/sign-up" search={{ back: 'sent' }} className="link">Make an account</Link> or <Link to="/sign-in" search={{ back: 'sent' }} className="link">sign in</Link> to send a copy as a private link. You can turn a link off, and you only see how many times it was opened.</Note> : null}
       <Dialog open={!!open} onOpenChange={(x) => !x && setOpen(null)}>
         <DialogContent className="max-h-[92vh] overflow-auto bg-mat p-4 pt-14 sm:max-w-3xl [&>button]:bg-paper">
           <DialogTitle className="absolute left-4 top-5 text-mat-text">Sent to {open?.to}</DialogTitle>

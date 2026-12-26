@@ -3,15 +3,18 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { AuthCard, Input, Problem } from '~/components/AuthCard';
 import { authClient } from '~/lib/auth-client';
 import { canEmailToday } from '~/lib/inseam.functions';
+import { readBack } from '~/lib/back';
 import { config } from '~/inseam.config';
 import { seo } from '~/utils/seo';
 
 export const Route = createFileRoute('/forgot-password')({
+  validateSearch: readBack,
   head: () => seo({ title: `New password, ${config.name}`, noindex: true }),
   component: ForgotPasswordPage
 });
 
 function ForgotPasswordPage() {
+  const { back } = Route.useSearch();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +34,7 @@ function ForgotPasswordPage() {
     return authClient.emailOtp.requestPasswordReset({ email });
   }, 'code');
 
-  if (step === 'done') return <AuthCard title="Your password is changed" intro="Use the new password from now on."><Link to="/sign-in" className="btn btn-main min-h-11 w-full">Sign in</Link></AuthCard>;
+  if (step === 'done') return <AuthCard title="Your password is changed" intro="Use the new password from now on."><Link to="/sign-in" search={{ back }} className="btn btn-main min-h-11 w-full">Sign in</Link></AuthCard>;
   if (step === 'code') {
     return (
       <AuthCard title="Check your email" intro={room ? <>If {email} has an account, a 6-digit code is on its way. It works for 5 minutes.</> : <>We’ve reached today’s limit of {config.limits.emailsPerDay} emails, so no code went out. Your account is safe. Come back tomorrow and ask again.</>}>
@@ -51,7 +54,7 @@ function ForgotPasswordPage() {
         <Input label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Problem>{problem}</Problem>
         <button type="submit" className="btn btn-main min-h-11" disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</button>
-        <Link to="/sign-in" className="link text-[15px]">Back to sign in</Link>
+        <Link to="/sign-in" search={{ back }} className="link text-[15px]">Back to sign in</Link>
       </form>
     </AuthCard>
   );

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { config } from '~/inseam.config';
 import type { Patch } from '~/model/records';
-import { countOpen, createLink, emailsLeft, listLinks, nameFree, newToken, openPage, openShared, publicPhotoKey, savePageAddress, setLinkOn, takeEmail } from '~/server/share';
+import { countOpen, createLink, emailsLeft, freeName, listLinks, nameFree, newToken, openPage, openShared, publicPhotoKey, savePageAddress, setLinkOn, takeEmail } from '~/server/share';
 import { pullAll, pushPatches, tables } from '~/server/store';
 import { addUser, testDb } from './help';
 
@@ -107,6 +107,14 @@ describe('a personal page', () => {
     expect((await nameFree(db, 'eve', 'rosa-test-page')).problem).toBe((await nameFree(db, 'eve', 'admin')).problem);
     expect((await nameFree(db, 'rosa', 'rosa-test-page')).problem).toBeNull();
     for (const bad of ['ab', 'a b c', 'a/../b', '<script>']) expect(await savePageAddress(db, 'eve', bad, true)).toHaveProperty('problem');
+  });
+  it('is offered a free address made from the person’s name', async () => {
+    expect(await freeName(db, 'rosa', 'Jordan Pike')).toEqual({ name: 'jordan-pike' });
+    await savePageAddress(db, 'rosa', 'jordan-pike', false);
+    expect(await freeName(db, 'rosa', 'Jordan Pike')).toEqual({ name: 'jordan-pike' });
+    expect(await freeName(db, 'eve', 'Jordan Pike')).toEqual({ name: 'jordan-pike-2' });
+    expect(await savePageAddress(db, 'eve', 'jordan-pike-2', true)).toEqual({ name: 'jordan-pike-2', on: true });
+    expect(await freeName(db, 'eve', '李娜')).toEqual({ name: '' });
   });
   it('gives out photos only while the page is on and shows them', async () => {
     await savePageAddress(db, 'rosa', 'rosa-test-page', true);

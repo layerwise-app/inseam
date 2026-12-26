@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { edit, showMine, useStore } from '~/client/store';
 import { Footer, Header } from '~/components/Shell';
@@ -26,6 +26,8 @@ const sides = [
 type Side = (typeof sides)[number]['id'];
 type View = 'page' | 'lines' | Side;
 
+const home = getRouteApi('/');
+
 const wordStem = new Map<string, string>();
 const stemOf = (word: string) => {
   let s = wordStem.get(word);
@@ -35,10 +37,12 @@ const stemOf = (word: string) => {
 
 export function Maker() {
   const { ws, space, versions, version, choose } = useVersion();
+  const { tab } = home.useSearch();
+  const navigate = useNavigate();
   const { status, ready } = useStore();
   const [live, setLive] = useState<number | null>(null);
-  const [side, setSide] = useState<Side>('tray');
-  const [view, setView] = useState<View>('page');
+  const [side, setSide] = useState<Side>(sides.find((s) => s.id === tab)?.id ?? 'tray');
+  const [view, setView] = useState<View>(tab ?? 'page');
   const [selected, setSelected] = useState<string | null>(null);
   const cutting = useCutting(version, live);
   const { cut, paper, stops, target, match, changed } = cutting;
@@ -47,6 +51,9 @@ export function Maker() {
 
   useEffect(() => { setLive(null); setSelected(null); }, [version?.id, space]);
   useEffect(() => { if (live !== null && version) setLive(null); }, [version?.tape]);
+
+  // The tab in the address is only for arriving.
+  useEffect(() => { if (tab) void navigate({ to: '/', search: {}, replace: true, resetScroll: false }); }, [tab]);
 
   const settle = (pt: number) => {
     if (!version) return;
@@ -81,7 +88,7 @@ export function Maker() {
 
   return (
     <Frame>
-      <Header actions={<ExportMenu version={version} cutting={cutting} what="resume" />} />
+      <Header back={view === 'page' ? 'resume' : view} actions={<ExportMenu version={version} cutting={cutting} what="resume" />} />
       <main className="on-mat mat flex-1">
         <div className="mx-auto max-w-[1520px] px-4 pb-16 pt-5 sm:px-6">
           {sample ? <Welcome /> : <h1 className="sr-only">Your resume</h1>}
@@ -120,7 +127,7 @@ export function Maker() {
             <div className={cn((view === 'page' || view === 'lines') && 'hidden xl:block', 'xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:self-start xl:overflow-auto')} data-panel="side">
               <div role="tablist" aria-label="Tools" className="mb-3 hidden border-b border-mat-line xl:flex">
                 {shownSides.map((t) => (
-                  <button key={t.id} type="button" role="tab" aria-selected={side === t.id} onClick={() => setSide(t.id)} className={cn('-mb-px border-b-2 px-3 py-2 text-[15px] leading-5', side === t.id ? 'border-paper font-semibold' : 'border-transparent hover:border-mat-soft')}>
+                  <button key={t.id} type="button" role="tab" aria-selected={side === t.id} onClick={() => { setSide(t.id); setView(t.id); }} className={cn('-mb-px border-b-2 px-3 py-2 text-[15px] leading-5', side === t.id ? 'border-paper font-semibold' : 'border-transparent hover:border-mat-soft')}>
                     {t.label}{t.id === 'tray' && cut.fell.length ? <span className="tabular"> {cut.fell.length}</span> : null}
                   </button>
                 ))}

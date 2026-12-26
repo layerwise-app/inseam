@@ -19,7 +19,7 @@ export function buildSample(p: SamplePerson): Workspace {
     const id = `v${i}`;
     put('jobAd', `job${i}`, v.job);
     put('version', id, {
-      name: v.name, headline: v.headline ?? '', jobAdId: `job${i}`, order: i, tape: v.pages, sections: v.sections ?? [],
+      name: v.name, headline: !v.headline || v.headline === p.profile.headline ? '' : v.headline, jobAdId: `job${i}`, order: i, tape: v.pages, sections: v.sections ?? [],
       ...(v.letter ? { letterDate: v.letter.date, letterTo: v.letter.to, letterBody: v.letter.body, letterClosing: v.letter.closing } : {})
     });
     put('style', id, { style: v.style, paper: v.paper ?? 'letter' });

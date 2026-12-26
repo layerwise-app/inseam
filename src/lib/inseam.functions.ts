@@ -8,7 +8,7 @@ import { config } from '~/inseam.config';
 import { auth } from '~/lib/auth';
 import { getStorageErrorCode } from '~/lib/storage';
 import { imageProblem, imageType } from '~/model/image-check';
-import { countOpen, createLink, emailsLeft, listLinks, nameFree, openPage, openShared, savePageAddress, setLinkOn } from '~/server/share';
+import { countOpen, createLink, emailsLeft, freeName, listLinks, nameFree, openPage, openShared, savePageAddress, setLinkOn } from '~/server/share';
 import { pullAll, pushPatches } from '~/server/store';
 
 /** Refuses writes that another website's page tries to make. */
@@ -51,6 +51,10 @@ export const switchLink = createServerFn({ method: 'POST' }).middleware([authMid
 export const checkName = createServerFn({ method: 'GET' }).middleware([authMiddleware])
   .validator((d: { name: string }) => ({ name: text(d?.name) }))
   .handler(({ data, context }) => nameFree(db, context.userId, data.name));
+
+export const suggestName = createServerFn({ method: 'POST' }).middleware([authMiddleware])
+  .validator((d: { called: string }) => ({ called: text(d?.called) }))
+  .handler(({ data, context }) => freeName(db, context.userId, data.called));
 
 export const setPageAddress = createServerFn({ method: 'POST' }).middleware([authMiddleware])
   .validator((d: { name: string; on: boolean }) => ({ name: text(d?.name), on: d?.on === true }))

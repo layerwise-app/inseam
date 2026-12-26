@@ -1,10 +1,10 @@
-import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import * as schema from '~/db/schema';
 import { config } from '~/inseam.config';
 import type { LetterDoc, Paper, ResumeDoc } from '~/engine/types';
 import { blank } from '~/model/records';
 import { publicPage, type PublicPage } from './page-view';
-import { nameProblem } from '~/model/names';
+import { nameIdeas, nameProblem } from '~/model/names';
 import { pullAll, type Db } from './store';
 
 /** 128 random bits, written as 32 letters and digits. */
@@ -107,6 +107,15 @@ export async function nameFree(db: Db, userId: string, name: string): Promise<{ 
   if (problem) return { problem };
   const [row] = await db.select({ id: schema.page.id }).from(schema.page).where(and(eq(schema.page.name, key), ne(schema.page.userId, userId)));
   return { problem: row ? 'That name isn’t available. Try another name.' : null };
+}
+
+/** The first free page name made from what somebody is called, or ''. */
+export async function freeName(db: Db, userId: string, called: string): Promise<{ name: string }> {
+  const ideas = nameIdeas(called);
+  if (!ideas.length) return { name: '' };
+  const rows = await db.select({ name: schema.page.name }).from(schema.page).where(and(inArray(schema.page.name, ideas), ne(schema.page.userId, userId)));
+  const taken = new Set(rows.map((r) => r.name));
+  return { name: ideas.find((n) => !taken.has(n)) ?? '' };
 }
 
 /** Counts 1 email against today's limit. False means no more today. */

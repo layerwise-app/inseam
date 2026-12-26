@@ -44,7 +44,7 @@ export function useCutting(version: Version | undefined, live: number | null) {
     return { doc, off, layout: layoutResume(doc, style, paper), kept: stops.order.slice(0, keep), fell: stops.order.slice(keep) };
   }, [stops, k, style, paper, version]);
   const ad = version?.jobAdId ? ws.jobAd[version.jobAdId] : undefined;
-  const match = useMemo(() => (ad?.text.trim() ? matchAd(ad.text, allLines(ws), [ad.org, getProfile(ws).city, getProfile(ws).headline, ...getEntries(ws).map(entryText)]) : null), [ad?.text, ad?.org, ws.line, ws.entry, ws.profile]);
+  const match = useMemo(() => (ad?.text.trim() ? matchAd(ad.text, allLines(ws), [ad.org, getProfile(ws).city, version?.headline || getProfile(ws).headline, ...getEntries(ws).map(entryText)]) : null), [ad?.text, ad?.org, version?.headline, ws.line, ws.entry, ws.profile]);
   const changed = useMemo(() => (version ? stitches(ws, version) : new Map()), [ws.line, ws.entry, ws.cut, version]);
   return { ws, choice, style, paper, stops, target, cut, ad, match, changed, tooLong: !!stops && (stops.ends[k] ?? 0) > target + 0.05 };
 }

@@ -241,6 +241,19 @@ export async function resetSample() {
   await show(state.space);
 }
 
+let mineNext = false;
+/** Shows the person's own table after they sign in, even if a sample was open. */
+export const openMineNext = () => { mineNext = true; };
+
+/** Which version was open moves with its table. */
+function movePick(space: string) {
+  try {
+    const id = localStorage.getItem('inseam:version:anon');
+    if (id) localStorage.setItem(`inseam:version:${space}`, id);
+    localStorage.removeItem('inseam:version:anon');
+  } catch { /* private windows may refuse */ }
+}
+
 let begun: string | null | undefined;
 /** Runs once per page load, and again when somebody signs in or out. */
 export async function begin(user: string | null) {
@@ -272,7 +285,7 @@ export async function begin(user: string | null) {
   if (user) {
     if (hasOwn) set({ mine, hasOwn });
     try { await pull(); } catch { set({ status: 'offline' }); }
-    if (await hasRecords('anon')) await moveAnon(`u:${user}`);
+    if (await hasRecords('anon')) { await moveAnon(`u:${user}`); movePick(`u:${user}`); }
     hasOwn = await hasRecords(mine);
   }
   let view = '';
@@ -280,7 +293,9 @@ export async function begin(user: string | null) {
   const sample = samplePeople.some((p) => view === sampleSpace(p.id)) ? view : null;
   set({ mine, hasOwn });
   // Somebody who just signed in wants their own work, not a sample.
-  await show(hasOwn && (!sample || user) ? mine : sample ?? (user && hasOwn ? mine : state.space.startsWith('s:') ? state.space : start.space));
+  const own = !!user && mineNext;
+  if (user) mineNext = false;
+  await show(own || (hasOwn && (!sample || user)) ? mine : sample ?? (user && hasOwn ? mine : state.space.startsWith('s:') ? state.space : start.space));
   if (user) void flush();
 }
 
